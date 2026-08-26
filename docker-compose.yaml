@@ -19,8 +19,9 @@ services:
     restart: unless-stopped
 
   jellyseerr:
-    image: fallenbagel/jellyseerr:latest
+    image: seerr/seerr:latest
     container_name: jellyseerr
+    init: true
     environment:
       LOG_LEVEL: info
       TZ: ${TZ:-Africa/Johannesburg}
@@ -59,7 +60,7 @@ services:
     restart: unless-stopped
 
   flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:latest
+    image: flaresolverr/flaresolverr:latest
     container_name: flaresolverr
     environment:
       LOG_LEVEL: info

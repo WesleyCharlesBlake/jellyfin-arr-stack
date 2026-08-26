@@ -7,7 +7,7 @@ Complete Docker Compose media stack for Jellyfin with request management, media 
 | Service | Role |
 | --- | --- |
 | **Jellyfin** | Your personal media server. Streams movies and TV shows to any device on your network. Think of it as your self-hosted Netflix. |
-| **Jellyseerr** | The request portal. This is where you (or other users) search for and request movies or shows. It hands off approved requests to Radarr or Sonarr automatically. |
+| **Seerr** | The request portal (the successor to Jellyseerr). This is where you search for and request movies or shows. It hands off approved requests to Radarr or Sonarr automatically. |
 | **Radarr** | Handles movie automation. It receives a movie request, searches Prowlarr for a suitable torrent, sends it to qBittorrent, and moves the finished file into your media library. |
 | **Sonarr** | Same as Radarr but for TV shows. Monitors for new episodes and downloads them automatically as they air. |
 | **Prowlarr** | Manages your torrent indexers (search sites) in one place. Radarr and Sonarr query Prowlarr instead of connecting to indexers individually. |
@@ -18,10 +18,10 @@ Complete Docker Compose media stack for Jellyfin with request management, media 
 ## User Flow
 
 ```
-You search in Jellyseerr
+You search in Seerr
         │
         ▼
-Jellyseerr sends request to Radarr (movies) or Sonarr (TV)
+Seerr sends request to Radarr (movies) or Sonarr (TV)
         │
         ▼
 Radarr / Sonarr searches Prowlarr for a matching torrent
@@ -81,7 +81,7 @@ Radarr and Sonarr handle everything from here. Check qBittorrent at `http://<ser
 | Service | URL | Purpose |
 | --- | --- | --- |
 | Jellyfin | `http://<server-ip>:8096` | Media server and playback |
-| Jellyseerr | `http://<server-ip>:5055` | Movie and TV request portal |
+| Seerr | `http://<server-ip>:5055` | Movie and TV request portal |
 | Radarr | `http://<server-ip>:7878` | Movie automation |
 | Sonarr | `http://<server-ip>:8989` | TV automation |
 | Prowlarr | `http://<server-ip>:9696` | Indexer management for Radarr and Sonarr |
@@ -191,6 +191,16 @@ From this directory:
 docker compose up -d
 ```
 
+For an existing installation, use the backup-first update target instead. It archives every persistent application config directory before pulling images or recreating containers:
+
+```bash
+make update
+```
+
+Backups are written to `backups/config-<UTC timestamp>.tar.gz`. The update keeps all existing bind mounts unchanged and never deletes media or downloads. If any expected config directory is missing, it stops before changing containers. The stack is stopped briefly for a consistent config backup; if the pull or recreation fails, the previously available images are started again automatically.
+
+Running `make backup` by itself also stops only the currently running stack services for the duration of the archive, then starts those same services again.
+
 If you use non-default media paths, pass the same values to Compose:
 
 ```bash
@@ -278,11 +288,11 @@ docker compose logs qbittorrent
    - Movies: `/movies`
    - TV: `/tv`
 
-### Jellyseerr
+### Seerr
 
 1. Open `http://<server-ip>:5055`.
-2. Connect Jellyseerr to Jellyfin using `http://host.docker.internal:8096`.
-3. Connect Jellyseerr to Radarr and Sonarr using their API keys.
+2. Connect Seerr to Jellyfin using `http://host.docker.internal:8096`.
+3. Connect Seerr to Radarr and Sonarr using their API keys.
 4. Send requests to the matching root folders and quality profiles.
 
 ## Networking Notes
@@ -329,12 +339,13 @@ Jellyfin mounts the media root read-only. Radarr, Sonarr, and Bazarr mount their
 
 ## Maintenance
 
-Update images and restart:
+Back up config, pull current stable images, and recreate containers:
 
 ```bash
-docker compose pull
-docker compose up -d
+make update
 ```
+
+The Seerr image automatically migrates an existing Jellyseerr database in `./jellyseerr/config`. Keep this directory owned by UID/GID `1000:1000`, which is the default user used by the Seerr container.
 
 Restart one service:
 

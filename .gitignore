@@ -1,3 +1,6 @@
+backups/
+
+# Runtime data is persisted on the deployment host, not in Git.
 jellyfin/
 jellyseerr/
 radarr/

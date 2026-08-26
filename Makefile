@@ -7,7 +7,7 @@ TZ ?= Africa/Johannesburg
 MEDIA_ROOT ?= /mnt/media
 DOWNLOADS_ROOT ?= /mnt/downloads
 
-.PHONY: help deps media-dirs media-dirs-prompt config up down ps logs
+.PHONY: help deps media-dirs media-dirs-prompt config backup pull update up down ps logs
 
 help:
 	@printf '%s\n' \
@@ -16,6 +16,9 @@ help:
 		'  make media-dirs        Create media/download folders using MEDIA_ROOT and DOWNLOADS_ROOT' \
 		'  make media-dirs-prompt Prompt for media/download folders, then create them' \
 		'  make config            Validate and render the Docker Compose config' \
+		'  make backup            Back up all persistent application configuration' \
+		'  make pull              Pull the current stable container images' \
+		'  make update            Back up config, pull images, and recreate containers' \
 		'  make up                Start the stack' \
 		'  make down              Stop and remove stack containers' \
 		'  make ps                Show stack status' \
@@ -102,6 +105,90 @@ media-dirs-prompt:
 
 config:
 	$(COMPOSE) config
+
+backup:
+	@set -euo pipefail; \
+	config_paths=( \
+		jellyfin/config \
+		jellyseerr/config \
+		radarr/config \
+		sonarr/config \
+		prowlarr/config \
+		qbittorrent/config \
+		bazarr/config \
+	); \
+	missing=0; \
+	for path in "$${config_paths[@]}"; do \
+		if [ ! -d "$$path" ]; then \
+			echo "Missing persistent config directory: $$path" >&2; \
+			missing=1; \
+		fi; \
+	done; \
+	if [ "$$missing" -ne 0 ]; then \
+		echo 'Backup cancelled; no containers or data were changed.' >&2; \
+		exit 1; \
+	fi; \
+	running_services=''; \
+	if [ "$${STACK_STOPPED:-0}" != '1' ]; then \
+		running_services="$$( $(COMPOSE) ps --services --filter status=running )"; \
+	fi; \
+	restart_services() { \
+		status=$$?; \
+		if [ -n "$$running_services" ]; then \
+			$(COMPOSE) start $$running_services || status=$$?; \
+		fi; \
+		exit "$$status"; \
+	}; \
+	trap restart_services EXIT; \
+	if [ -n "$$running_services" ]; then \
+		$(COMPOSE) stop $$running_services; \
+	fi; \
+	mkdir -p backups; \
+	backup_file="backups/config-$$(date -u +%Y%m%dT%H%M%SZ).tar.gz"; \
+	tar -czf "$$backup_file" "$${config_paths[@]}"; \
+	echo "Created $$backup_file"; \
+	trap - EXIT; \
+	if [ -n "$$running_services" ]; then \
+		$(COMPOSE) start $$running_services; \
+	fi
+
+pull:
+	$(COMPOSE) pull
+
+update:
+	@set -euo pipefail; \
+	$(COMPOSE) config --quiet; \
+	config_paths=( \
+		jellyfin/config \
+		jellyseerr/config \
+		radarr/config \
+		sonarr/config \
+		prowlarr/config \
+		qbittorrent/config \
+		bazarr/config \
+	); \
+	for path in "$${config_paths[@]}"; do \
+		if [ ! -d "$$path" ]; then \
+			echo "Missing persistent config directory: $$path" >&2; \
+			echo 'Update cancelled; no containers or data were changed.' >&2; \
+			exit 1; \
+		fi; \
+	done; \
+	restore_stack() { \
+		status=$$?; \
+		if [ "$$status" -ne 0 ]; then \
+			echo 'Update failed; restarting the stack with the images already available locally.' >&2; \
+			$(COMPOSE) up -d; \
+		fi; \
+		exit "$$status"; \
+	}; \
+	trap restore_stack EXIT; \
+	$(COMPOSE) stop; \
+	$(MAKE) --no-print-directory backup STACK_STOPPED=1; \
+	$(COMPOSE) pull; \
+	$(COMPOSE) up -d --remove-orphans; \
+	trap - EXIT; \
+	$(COMPOSE) ps
 
 up:
 	$(COMPOSE) up -d
