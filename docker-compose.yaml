@@ -117,3 +117,11 @@ services:
     ports:
       - "6767:6767"
     restart: unless-stopped
+
+networks:
+  default:
+    # Fixed subnet so host firewall rules (e.g. ufw allowing Seerr -> Jellyfin
+    # on 8096) keep matching if the network is ever recreated.
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16

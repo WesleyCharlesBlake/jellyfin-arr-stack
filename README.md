@@ -312,6 +312,12 @@ Use those service names for app-to-app settings inside the stack. Use `<server-i
 
 Jellyfin is the exception because it runs in host network mode. Jellyseerr includes a `host.docker.internal` mapping so it can reach Jellyfin at `http://host.docker.internal:8096`.
 
+Because Jellyfin is on the host network, Seerr's traffic to it passes through the host firewall and comes from the stack's Docker subnet, not your LAN. The Compose file pins that subnet to `172.18.0.0/16`. If you run ufw, allow it explicitly or Seerr will time out reaching Jellyfin (`connect ETIMEDOUT ...:8096`, and Jellyfin sign-in fails with `INVALID_URL`):
+
+```bash
+sudo ufw allow from 172.18.0.0/16 to any port 8096 proto tcp comment 'Seerr container -> Jellyfin'
+```
+
 For a LAN-only deployment:
 
 - Keep router port forwarding disabled for all stack ports.
