@@ -36,3 +36,19 @@
     - name: Health checks
       ansible.builtin.import_tasks: tasks/status.yml
       tags: [status, deploy, update]
+
+# Opt-in: changes the hosts file on THIS machine (your workstation), so it
+# needs your local sudo password:  ansible-playbook site.yml --tags aliases -K
+- name: Browser shortcuts on this machine
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tags: [never, aliases]
+  vars:
+    media_server: "{{ hostvars[groups['jellyfin'][0]] }}"
+    hosts_file: /etc/hosts
+    aliases_become: true
+
+  tasks:
+    - name: Service name aliases
+      ansible.builtin.import_tasks: tasks/aliases.yml

@@ -1,0 +1,31 @@
+---
+# Runs on the machine you run Ansible from (not the server). Adds a managed
+# block to its hosts file so each service name resolves to the media server.
+# Caddy on the server (port 80) then routes http://bazarr etc. to the right
+# port. Re-running replaces the block; nothing else in the file is touched.
+- name: Point service names at the media server
+  become: "{{ aliases_become }}"
+  ansible.builtin.blockinfile:
+    path: "{{ hosts_file }}"
+    marker: "# {mark} jellyfin-arr-stack aliases (managed by Ansible)"
+    block: "{{ media_server.ansible_host }}\t{{ media_server.browser_aliases | join(' ') }}"
+    backup: true
+  register: hosts_block
+
+- name: Check for the macOS DNS cache tool
+  ansible.builtin.stat:
+    path: /usr/bin/dscacheutil
+  register: dscacheutil
+
+- name: Flush the macOS DNS cache so the aliases work straight away
+  become: "{{ aliases_become }}"
+  ansible.builtin.shell: dscacheutil -flushcache && killall -HUP mDNSResponder
+  when:
+    - hosts_block is changed
+    - dscacheutil.stat.exists
+    - hosts_file == '/etc/hosts'
+  changed_when: true
+
+- name: Show browser shortcuts
+  ansible.builtin.debug:
+    msg: "{{ media_server.browser_aliases | map('regex_replace', '^', 'http://') | list }}"

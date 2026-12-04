@@ -1,0 +1,73 @@
+# Name-based shortcuts so you can open http://bazarr instead of
+# http://<server-ip>:6767. Each name must resolve to the server, via your
+# workstation's hosts file (`make aliases` in ansible/) or your router's DNS.
+#
+# Plain HTTP on the LAN: these single-word names can't get certificates.
+{
+	auto_https off
+}
+
+# Jellyfin runs with host networking, so reach it through the host. This
+# relies on the ufw rule allowing the stack subnet (172.18.0.0/16) -> 8096.
+http://jellyfin {
+	reverse_proxy host.docker.internal:8096
+}
+
+http://seerr, http://jellyseerr {
+	reverse_proxy jellyseerr:5055
+}
+
+http://radarr {
+	reverse_proxy radarr:7878
+}
+
+http://sonarr {
+	reverse_proxy sonarr:8989
+}
+
+http://prowlarr {
+	reverse_proxy prowlarr:9696
+}
+
+http://qbittorrent {
+	reverse_proxy qbittorrent:8080
+}
+
+http://bazarr {
+	reverse_proxy bazarr:6767
+}
+
+http://flaresolverr {
+	reverse_proxy flaresolverr:8191
+}
+
+# Link page: http://media, or the server's IP with no port.
+http://media, :80 {
+	header Content-Type "text/html; charset=utf-8"
+	respond <<HTML
+		<!doctype html>
+		<html lang="en">
+		<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>Media server</title>
+		<style>
+			body { font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1rem; }
+			a { display: block; padding: .6rem .8rem; margin: .4rem 0; border: 1px solid #ccc; border-radius: 6px; text-decoration: none; color: inherit; }
+			a:hover { background: #f3f3f3; }
+			small { color: #666; }
+		</style>
+		</head>
+		<body>
+		<h1>Media server</h1>
+		<a href="http://jellyfin">Jellyfin <small>watch</small></a>
+		<a href="http://seerr">Seerr <small>request movies and shows</small></a>
+		<a href="http://radarr">Radarr <small>movies</small></a>
+		<a href="http://sonarr">Sonarr <small>TV</small></a>
+		<a href="http://prowlarr">Prowlarr <small>indexers</small></a>
+		<a href="http://qbittorrent">qBittorrent <small>downloads</small></a>
+		<a href="http://bazarr">Bazarr <small>subtitles</small></a>
+		</body>
+		</html>
+		HTML 200
+}

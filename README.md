@@ -78,17 +78,27 @@ Radarr and Sonarr handle everything from here. Check qBittorrent at `http://<ser
 
 ## Services
 
-| Service | URL | Purpose |
-| --- | --- | --- |
-| Jellyfin | `http://<server-ip>:8096` | Media server and playback |
-| Seerr | `http://<server-ip>:5055` | Movie and TV request portal |
-| Radarr | `http://<server-ip>:7878` | Movie automation |
-| Sonarr | `http://<server-ip>:8989` | TV automation |
-| Prowlarr | `http://<server-ip>:9696` | Indexer management for Radarr and Sonarr |
-| qBittorrent | `http://<server-ip>:8080` | Torrent download client |
-| Bazarr | `http://<server-ip>:6767` | Subtitle automation |
+| Service | URL | Shortcut | Purpose |
+| --- | --- | --- | --- |
+| Jellyfin | `http://<server-ip>:8096` | `http://jellyfin` | Media server and playback |
+| Seerr | `http://<server-ip>:5055` | `http://seerr` | Movie and TV request portal |
+| Radarr | `http://<server-ip>:7878` | `http://radarr` | Movie automation |
+| Sonarr | `http://<server-ip>:8989` | `http://sonarr` | TV automation |
+| Prowlarr | `http://<server-ip>:9696` | `http://prowlarr` | Indexer management for Radarr and Sonarr |
+| qBittorrent | `http://<server-ip>:8080` | `http://qbittorrent` | Torrent download client |
+| Bazarr | `http://<server-ip>:6767` | `http://bazarr` | Subtitle automation |
+| Link page | `http://<server-ip>` | `http://media` | Links to all of the above |
 
 Replace `<server-ip>` with the IP address or hostname of the Docker host. On the same machine, use `localhost`.
+
+### Shortcut names (no ports)
+
+Caddy listens on port 80 and routes by name using [caddy/Caddyfile](caddy/Caddyfile): `http://bazarr` goes to Bazarr on 6767, and so on. The names only work on devices that resolve them to the server:
+
+- On your workstation: run `make aliases` from `ansible/` (see [Managing with Ansible](#managing-with-ansible)). It adds the names to `/etc/hosts`.
+- For every device on the LAN (phones, TVs): add the same names as local DNS records on your router or Pi-hole, all pointing at the server IP.
+
+If the browser searches instead of opening the site, type the scheme: `http://bazarr`. To add a service, add a site block to the Caddyfile and its name to `browser_aliases` in `ansible/group_vars/jellyfin.yml`.
 
 This stack is intended for local network use only. Do not forward these ports on your router or expose them directly to the public internet.
 
@@ -100,6 +110,8 @@ This compose file stores application config in the project directory and media/d
 JellyFin/
 |-- docker-compose.yaml
 |-- Makefile
+|-- ansible/             (manage the server from your workstation)
+|-- caddy/Caddyfile      (shortcut names -> service ports)
 |-- jellyfin/config/
 |-- jellyfin/cache/
 |-- jellyseerr/config/
@@ -399,8 +411,9 @@ cp inventory.example.yml inventory.yml   # then set your server IP, user, stack_
 | `ansible-playbook site.yml --tags backup` | Runs `make backup` and copies the archive to `ansible/backups/` | Stack stopped briefly during the archive |
 | `ansible-playbook site.yml --tags update` | Backup, then pull newer images and recreate, then health check | Backup pause plus recreated containers |
 | `ansible-playbook site.yml --tags firewall -K` | Add the ufw allow rules only | None |
+| `ansible-playbook site.yml --tags aliases -K` | Add the shortcut names (`http://bazarr` etc.) to **this machine's** `/etc/hosts`, pointing at the server. `-K` is your local sudo password | None |
 
-`ansible/Makefile` has shortcuts for these: `make status`, `make deploy`, `make backup`, `make update`, `make firewall`, `make check` (dry run) and `make collections`. Pass extra flags with `ARGS`, for example `make status ARGS="-v"`.
+`ansible/Makefile` has shortcuts for these: `make status`, `make deploy`, `make backup`, `make update`, `make firewall`, `make aliases`, `make check` (dry run) and `make collections`. Pass extra flags with `ARGS`, for example `make status ARGS="-v"`.
 
 ```bash
 cd ansible && make status

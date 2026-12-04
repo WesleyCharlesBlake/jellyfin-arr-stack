@@ -11,3 +11,7 @@ bazarr/
 
 # Real host details for Ansible (repo is public); see ansible/inventory.example.yml
 ansible/inventory.yml
+
+# Caddy runtime state (the Caddyfile itself is tracked)
+caddy/data/
+caddy/config/

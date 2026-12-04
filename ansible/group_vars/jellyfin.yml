@@ -41,6 +41,22 @@ health_endpoints:
   - { name: qbittorrent, port: 8080, path: / }
   - { name: bazarr, port: 6767, path: / }
   - { name: flaresolverr, port: 8191, path: / }
+  - { name: caddy, port: 80, path: / }
+
+# Names added to your workstation's hosts file by `--tags aliases`. Caddy
+# (caddy/Caddyfile) routes http://<name> to the right service, so no ports.
+# Keep this list in step with the site names in the Caddyfile.
+browser_aliases:
+  - media
+  - jellyfin
+  - seerr
+  - jellyseerr
+  - radarr
+  - sonarr
+  - prowlarr
+  - qbittorrent
+  - bazarr
+  - flaresolverr
 
 # Health checks retry this many times, this many seconds apart (~1 min total),
 # so containers recreated by deploy/update have time to start.

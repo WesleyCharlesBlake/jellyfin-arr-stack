@@ -118,6 +118,21 @@ services:
       - "6767:6767"
     restart: unless-stopped
 
+  caddy:
+    image: caddy:2
+    container_name: caddy
+    environment:
+      TZ: ${TZ:-Africa/Johannesburg}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/data:/data
+      - ./caddy/config:/config
+    ports:
+      - "80:80"
+    restart: unless-stopped
+
 networks:
   default:
     # Fixed subnet so host firewall rules (e.g. ufw allowing Seerr -> Jellyfin
