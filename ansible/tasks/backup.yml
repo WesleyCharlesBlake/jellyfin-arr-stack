@@ -1,0 +1,31 @@
+---
+# Wraps `make backup`: it briefly stops the running services, archives every
+# config directory to backups/config-<UTC>.tar.gz, then starts them again.
+- name: Run make backup
+  ansible.builtin.command: make backup
+  args:
+    chdir: "{{ stack_dir }}"
+  register: backup_run
+  changed_when: true
+
+- name: Find the newest backup archive
+  ansible.builtin.find:
+    paths: "{{ stack_dir }}/backups"
+    patterns: "config-*.tar.gz"
+  register: backup_archives
+  when: not ansible_check_mode
+
+- name: Copy backup to this machine
+  ansible.builtin.fetch:
+    src: "{{ (backup_archives.files | sort(attribute='mtime') | last).path }}"
+    dest: "{{ playbook_dir }}/backups/"
+    flat: true
+  when:
+    - backup_fetch | bool
+    - not ansible_check_mode
+    - backup_archives.files | length > 0
+
+- name: Report backup
+  ansible.builtin.debug:
+    msg: "{{ backup_run.stdout_lines | default([]) | select('match', '^Created ') | list }}"
+  when: not ansible_check_mode

@@ -8,3 +8,6 @@ sonarr/
 prowlarr/
 qbittorrent/
 bazarr/
+
+# Real host details for Ansible (repo is public); see ansible/inventory.example.yml
+ansible/inventory.yml

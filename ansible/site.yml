@@ -1,0 +1,38 @@
+---
+# Manage the Jellyfin media server.
+#
+#   ansible-playbook site.yml -K                    # deps, dirs, firewall, deploy, status
+#   ansible-playbook site.yml --tags deploy,status  # no sudo needed
+#   ansible-playbook site.yml --tags backup         # back up config, copy it here
+#   ansible-playbook site.yml --tags update         # backup + pull newer images + recreate
+#
+# Tasks that need root (deps, dirs, firewall) use become; pass -K for the
+# sudo password. Compose/git tasks run as the SSH user (docker group).
+- name: Manage Jellyfin media server
+  hosts: jellyfin
+  gather_facts: true
+
+  tasks:
+    - name: Docker Engine and Compose plugin
+      ansible.builtin.import_tasks: tasks/deps.yml
+      tags: [deps]
+
+    - name: Media and download directories
+      ansible.builtin.import_tasks: tasks/dirs.yml
+      tags: [dirs]
+
+    - name: Host firewall rules
+      ansible.builtin.import_tasks: tasks/firewall.yml
+      tags: [firewall]
+
+    - name: Back up application config
+      ansible.builtin.import_tasks: tasks/backup.yml
+      tags: [never, backup, update]
+
+    - name: Deploy stack from Git
+      ansible.builtin.import_tasks: tasks/deploy.yml
+      tags: [deploy, update]
+
+    - name: Health checks
+      ansible.builtin.import_tasks: tasks/status.yml
+      tags: [status, deploy, update]

@@ -1,0 +1,32 @@
+---
+# Pull the latest commit of this repo on the server, then bring the Compose
+# project up to match it. With --tags update, images are re-pulled too.
+- name: Update stack checkout
+  ansible.builtin.git:
+    repo: "{{ stack_repo }}"
+    dest: "{{ stack_dir }}"
+    version: "{{ stack_branch }}"
+    update: true
+    # No force: a dirty checkout fails loudly instead of losing edits.
+  register: stack_git
+
+- name: Validate Compose file
+  ansible.builtin.command: docker compose config --quiet
+  args:
+    chdir: "{{ stack_dir }}"
+  changed_when: false
+  check_mode: false
+
+- name: Bring stack up
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_dir }}"
+    state: present
+    pull: "{{ 'always' if 'update' in ansible_run_tags else 'missing' }}"
+    remove_orphans: true
+  register: stack_up
+
+- name: Report deploy
+  ansible.builtin.debug:
+    msg:
+      commit: "{{ stack_git.before | default('?') | truncate(10, true, '') }} -> {{ stack_git.after | default('?') | truncate(10, true, '') }}"
+      compose_actions: "{{ stack_up.actions | default([]) }}"

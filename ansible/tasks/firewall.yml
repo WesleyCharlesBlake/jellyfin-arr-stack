@@ -1,0 +1,24 @@
+---
+# Only adds the allow rules listed in ufw_rules. Never enables/disables ufw,
+# resets it, or changes default policies, so it can't lock you out. Each rule
+# added does widen access, so keep ufw_rules to what you intend to allow.
+#
+# Jellyfin uses host networking, so Seerr's traffic to it arrives from the
+# Docker subnet and must be allowed explicitly (otherwise: ETIMEDOUT :8096).
+- name: Ensure ufw is installed
+  become: true
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Allow required traffic through ufw
+  become: true
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item.from }}"
+    to_port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }}"
+  loop: "{{ ufw_rules }}"
+  loop_control:
+    label: "{{ item.from }} -> {{ item.port }}/{{ item.proto }}"

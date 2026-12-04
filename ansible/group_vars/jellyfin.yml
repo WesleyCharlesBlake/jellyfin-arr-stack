@@ -1,0 +1,35 @@
+# Defaults for the media server. Override per host in inventory.yml.
+
+# Git checkout of this repo on the server. Compose tasks always run from
+# here so they manage the existing "jellyfin-arr-stack" project and its
+# containers, never a second copy.
+stack_dir: "/home/{{ ansible_user }}/Projects/jellyfin-arr-stack"
+# Must match the checkout's existing origin URL, or the git module rewrites it.
+stack_repo: git@github.com:WesleyCharlesBlake/jellyfin-arr-stack.git
+stack_branch: main
+
+# Ownership used by the linuxserver containers (PUID/PGID in compose).
+stack_uid: 1000
+stack_gid: 1000
+
+# Media paths (match MEDIA_ROOT / DOWNLOADS_ROOT used by compose).
+media_root: /mnt/media
+downloads_root: /mnt/downloads
+
+# Networking. docker_subnet must match networks.default in docker-compose.yaml.
+lan_subnet: 192.168.1.0/24
+docker_subnet: 172.18.0.0/16
+jellyfin_port: 8096
+seerr_port: 5055
+
+# ufw allow rules to ensure. Rules are only ever added: the playbook never
+# enables/disables ufw, resets it, or changes default policies, but each rule
+# here does open access, so only list what you want allowed.
+ufw_rules:
+  - { from: "{{ docker_subnet }}", port: "{{ jellyfin_port }}", proto: tcp, comment: "Seerr container -> Jellyfin" }
+  # Optional, for a fresh host. These may be broader than rules you already have.
+  # - { from: "{{ lan_subnet }}", port: "22", proto: tcp, comment: "SSH from LAN" }
+  # - { from: "{{ lan_subnet }}", port: "{{ jellyfin_port }}", proto: tcp, comment: "Jellyfin from LAN" }
+
+# Copy backups made by `--tags backup` back to ansible/backups/ on this machine.
+backup_fetch: true

@@ -1,0 +1,14 @@
+# Copy to inventory.yml (gitignored) and fill in your server details:
+#   cp inventory.example.yml inventory.yml
+all:
+  children:
+    jellyfin:
+      hosts:
+        jellyfin-server:
+          ansible_host: 192.168.1.10        # LAN IP of the media server
+          ansible_user: youruser            # SSH user that owns the stack checkout
+          # Pin system Python so apt/ufw modules find python3-apt even if a
+          # Homebrew/pyenv python3 comes first on PATH.
+          ansible_python_interpreter: /usr/bin/python3
+          stack_dir: /home/youruser/Projects/jellyfin-arr-stack
+          lan_subnet: 192.168.1.0/24

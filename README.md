@@ -377,6 +377,38 @@ Remove unused Docker images:
 docker image prune
 ```
 
+## Managing with Ansible
+
+The `ansible/` directory manages the server from another machine on your LAN, so you don't have to SSH in and run `make` by hand. It manages the existing checkout and Compose project in place.
+
+One-time setup on your workstation:
+
+```bash
+cd ansible
+ansible-galaxy collection install -r requirements.yml
+cp inventory.example.yml inventory.yml   # then set your server IP, user, stack_dir, lan_subnet
+```
+
+`inventory.yml` is gitignored so your host details stay out of the public repo. You need SSH key access to the server, and the server needs to be able to `git pull` this repo non-interactively.
+
+| Command | What it does | Downtime |
+| --- | --- | --- |
+| `ansible-playbook site.yml -K` | Everything below except backup/update: Docker (installed only if missing), media folders, ufw rules, deploy, health check | Only for containers whose config or image changed |
+| `ansible-playbook site.yml --tags status` | Read-only health check: all services running, Seerr can reach Jellyfin, web UIs answer | None |
+| `ansible-playbook site.yml --tags deploy` | `git pull` on the server, validate Compose, `up -d` to match, then health check | Only for changed containers |
+| `ansible-playbook site.yml --tags backup` | Runs `make backup` and copies the archive to `ansible/backups/` | Stack stopped briefly during the archive |
+| `ansible-playbook site.yml --tags update` | Backup, then pull newer images and recreate, then health check | Backup pause plus recreated containers |
+| `ansible-playbook site.yml --tags firewall -K` | Add the ufw allow rules only | None |
+
+Notes:
+
+- Run these commands from the `ansible/` directory so `ansible.cfg` and the inventory are picked up.
+- `-K` prompts for the server's sudo password. It's only needed for the `deps`, `dirs` and `firewall` tags. Nothing is stored.
+- Add `--check --diff` to any command for a dry run. For `deploy`/`update` it shows which containers Compose would recreate.
+- The firewall tasks only add the allow rules listed in `ufw_rules`. By default that's just Jellyfin from the Docker subnet `172.18.0.0/16`, which Seerr needs. Optional LAN rules for SSH and Jellyfin are commented out in `group_vars`. The tasks never enable, disable or reset ufw, or change its default policies.
+- Folder setup only creates and owns the top-level media/download folders. It doesn't re-own the whole library like `make media-dirs` does.
+- Defaults live in `ansible/group_vars/jellyfin.yml`. Override any of them per host in `inventory.yml`.
+
 ## Backups
 
 Back up the local config folders regularly:

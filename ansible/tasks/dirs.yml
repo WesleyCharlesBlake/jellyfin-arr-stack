@@ -1,0 +1,17 @@
+---
+# Ensure the top-level folders exist and are owned by the container user.
+# Deliberately not recursive: re-owning a whole media library on every run
+# is slow and would clobber any intentional per-file ownership.
+- name: Create media and download directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ stack_uid }}"
+    group: "{{ stack_gid }}"
+    mode: "0755"
+  loop:
+    - "{{ media_root }}"
+    - "{{ media_root }}/movies"
+    - "{{ media_root }}/tv"
+    - "{{ downloads_root }}"

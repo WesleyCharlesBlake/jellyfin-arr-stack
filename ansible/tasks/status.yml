@@ -1,0 +1,63 @@
+---
+# Read-only checks. Safe to run any time, including in --check mode.
+- name: List services defined in Compose
+  ansible.builtin.command: docker compose config --services
+  args:
+    chdir: "{{ stack_dir }}"
+  register: compose_services
+  changed_when: false
+  check_mode: false
+
+- name: List running services
+  ansible.builtin.command: docker compose ps --status running --services
+  args:
+    chdir: "{{ stack_dir }}"
+  register: compose_running
+  changed_when: false
+  check_mode: false
+
+- name: Check Seerr can reach Jellyfin from inside its container
+  ansible.builtin.command: >-
+    docker exec jellyseerr wget -q -T 5 -O /dev/null
+    http://{{ ansible_host }}:{{ jellyfin_port }}/System/Info/Public
+  register: seerr_to_jellyfin
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check web UIs from this machine
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ item.port }}{{ item.path }}"
+    timeout: 5
+  loop:
+    - { name: jellyfin, port: "{{ jellyfin_port }}", path: /System/Info/Public }
+    - { name: seerr, port: "{{ seerr_port }}", path: /api/v1/status }
+  loop_control:
+    label: "{{ item.name }}"
+  delegate_to: localhost
+  become: false
+  register: ui_checks
+  failed_when: false
+  check_mode: false
+
+- name: Summarise health
+  vars:
+    missing: "{{ compose_services.stdout_lines | difference(compose_running.stdout_lines) }}"
+    ui_down: "{{ ui_checks.results | rejectattr('status', 'equalto', 200) | map(attribute='item.name') | list }}"
+  block:
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          running: "{{ compose_running.stdout_lines | sort }}"
+          not_running: "{{ missing }}"
+          seerr_to_jellyfin: "{{ 'ok' if seerr_to_jellyfin.rc == 0 else 'FAILED (check ufw rule for ' ~ docker_subnet ~ ' -> ' ~ jellyfin_port ~ ')' }}"
+          web_uis_down: "{{ ui_down }}"
+
+    - name: Fail if anything is unhealthy
+      ansible.builtin.assert:
+        that:
+          - missing | length == 0
+          - seerr_to_jellyfin.rc == 0
+          - ui_down | length == 0
+        fail_msg: "Stack is unhealthy, see the report above."
+        quiet: true
