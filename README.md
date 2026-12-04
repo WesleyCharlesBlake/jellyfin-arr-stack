@@ -394,15 +394,22 @@ cp inventory.example.yml inventory.yml   # then set your server IP, user, stack_
 | Command | What it does | Downtime |
 | --- | --- | --- |
 | `ansible-playbook site.yml -K` | Everything below except backup/update: Docker (installed only if missing), media folders, ufw rules, deploy, health check | Only for containers whose config or image changed |
-| `ansible-playbook site.yml --tags status` | Read-only health check: all services running, Seerr can reach Jellyfin, web UIs answer | None |
+| `ansible-playbook site.yml --tags status` | Read-only health check: a container status table, every service running, every web UI answering, Seerr able to reach Jellyfin | None |
 | `ansible-playbook site.yml --tags deploy` | `git pull` on the server, validate Compose, `up -d` to match, then health check | Only for changed containers |
 | `ansible-playbook site.yml --tags backup` | Runs `make backup` and copies the archive to `ansible/backups/` | Stack stopped briefly during the archive |
 | `ansible-playbook site.yml --tags update` | Backup, then pull newer images and recreate, then health check | Backup pause plus recreated containers |
 | `ansible-playbook site.yml --tags firewall -K` | Add the ufw allow rules only | None |
 
+`ansible/Makefile` has shortcuts for these: `make status`, `make deploy`, `make backup`, `make update`, `make firewall`, `make check` (dry run) and `make collections`. Pass extra flags with `ARGS`, for example `make status ARGS="-v"`.
+
+```bash
+cd ansible && make status
+```
+
 Notes:
 
 - Run these commands from the `ansible/` directory so `ansible.cfg` and the inventory are picked up.
+- Health checks retry for about a minute (`health_retries` × `health_delay`), so containers that were just recreated have time to start. The web endpoints checked are listed in `health_endpoints`.
 - `-K` prompts for the server's sudo password. It's only needed for the `deps`, `dirs` and `firewall` tags. Nothing is stored.
 - Add `--check --diff` to any command for a dry run. For `deploy`/`update` it shows which containers Compose would recreate.
 - The firewall tasks only add the allow rules listed in `ufw_rules`. By default that's just Jellyfin from the Docker subnet `172.18.0.0/16`, which Seerr needs. Optional LAN rules for SSH and Jellyfin are commented out in `group_vars`. The tasks never enable, disable or reset ufw, or change its default policies.

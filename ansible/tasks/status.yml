@@ -16,42 +16,64 @@
   changed_when: false
   check_mode: false
 
+- name: Show container status table
+  ansible.builtin.command: >-
+    docker compose ps --all --format
+    'table {% raw %}{{.Service}}\t{{.Status}}\t{{.RunningFor}}{% endraw %}'
+  args:
+    chdir: "{{ stack_dir }}"
+  register: compose_table
+  changed_when: false
+  check_mode: false
+
 - name: Check Seerr can reach Jellyfin from inside its container
   ansible.builtin.command: >-
     docker exec jellyseerr wget -q -T 5 -O /dev/null
     http://{{ ansible_host }}:{{ jellyfin_port }}/System/Info/Public
   register: seerr_to_jellyfin
+  # Containers that were just recreated (deploy/update) need a few seconds
+  # before they answer, so retry before calling it a failure.
+  until: seerr_to_jellyfin.rc == 0
+  retries: "{{ health_retries }}"
+  delay: "{{ health_delay }}"
   changed_when: false
   failed_when: false
   check_mode: false
 
+# Any HTTP answer below 500 counts as up (login pages and 401s included);
+# no answer or a 5xx counts as down.
 - name: Check web UIs from this machine
   ansible.builtin.uri:
     url: "http://{{ ansible_host }}:{{ item.port }}{{ item.path }}"
     timeout: 5
-  loop:
-    - { name: jellyfin, port: "{{ jellyfin_port }}", path: /System/Info/Public }
-    - { name: seerr, port: "{{ seerr_port }}", path: /api/v1/status }
+  loop: "{{ health_endpoints }}"
   loop_control:
     label: "{{ item.name }}"
   delegate_to: localhost
   become: false
   register: ui_checks
+  until: ui_checks.status | int > 0 and ui_checks.status | int < 500
+  retries: "{{ health_retries }}"
+  delay: "{{ health_delay }}"
   failed_when: false
   check_mode: false
 
 - name: Summarise health
   vars:
     missing: "{{ compose_services.stdout_lines | difference(compose_running.stdout_lines) }}"
-    ui_down: "{{ ui_checks.results | rejectattr('status', 'equalto', 200) | map(attribute='item.name') | list }}"
+    ui_down: >-
+      {{ (ui_checks.results | selectattr('status', 'le', 0) | map(attribute='item.name') | list)
+         + (ui_checks.results | selectattr('status', 'ge', 500) | map(attribute='item.name') | list) }}
+    ui_codes: "{{ dict(ui_checks.results | map(attribute='item.name') | zip(ui_checks.results | map(attribute='status'))) }}"
   block:
     - name: Report
       ansible.builtin.debug:
         msg:
-          running: "{{ compose_running.stdout_lines | sort }}"
+          containers: "{{ compose_table.stdout_lines }}"
           not_running: "{{ missing }}"
-          seerr_to_jellyfin: "{{ 'ok' if seerr_to_jellyfin.rc == 0 else 'FAILED (check ufw rule for ' ~ docker_subnet ~ ' -> ' ~ jellyfin_port ~ ')' }}"
+          web_ui_http_status: "{{ ui_codes }}"
           web_uis_down: "{{ ui_down }}"
+          seerr_to_jellyfin: "{{ 'ok' if seerr_to_jellyfin.rc == 0 else 'FAILED (check ufw rule for ' ~ docker_subnet ~ ' -> ' ~ jellyfin_port ~ ')' }}"
 
     - name: Fail if anything is unhealthy
       ansible.builtin.assert:

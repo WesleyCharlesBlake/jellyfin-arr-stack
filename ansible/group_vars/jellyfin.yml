@@ -31,5 +31,21 @@ ufw_rules:
   # - { from: "{{ lan_subnet }}", port: "22", proto: tcp, comment: "SSH from LAN" }
   # - { from: "{{ lan_subnet }}", port: "{{ jellyfin_port }}", proto: tcp, comment: "Jellyfin from LAN" }
 
+# Web endpoints probed by the status check, from the machine running Ansible.
+health_endpoints:
+  - { name: jellyfin, port: "{{ jellyfin_port }}", path: /System/Info/Public }
+  - { name: jellyseerr, port: "{{ seerr_port }}", path: /api/v1/status }
+  - { name: radarr, port: 7878, path: / }
+  - { name: sonarr, port: 8989, path: / }
+  - { name: prowlarr, port: 9696, path: / }
+  - { name: qbittorrent, port: 8080, path: / }
+  - { name: bazarr, port: 6767, path: / }
+  - { name: flaresolverr, port: 8191, path: / }
+
+# Health checks retry this many times, this many seconds apart (~1 min total),
+# so containers recreated by deploy/update have time to start.
+health_retries: 12
+health_delay: 5
+
 # Copy backups made by `--tags backup` back to ansible/backups/ on this machine.
 backup_fetch: true
